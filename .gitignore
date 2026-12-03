@@ -7,6 +7,7 @@ Cargo.lock.bak
 /dist
 /pkg
 *.wasm.map
+web/ciris_game_engine.wasm
 
 # Web bundling
 node_modules/

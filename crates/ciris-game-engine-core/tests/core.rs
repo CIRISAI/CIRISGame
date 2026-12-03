@@ -304,3 +304,38 @@ fn validate_layout_rejects_illegal_live_shape() {
         assert_eq!(err, ciris_game_engine_core::LayoutError::IllegalShape);
     }
 }
+
+#[test]
+fn last_cell_collapse_closes_game_cleanly() {
+    // Fill all cells except one; make the 125th placement complete a 7-cell mesh
+    // for Sienna, then verify that endgame rebuild-only turns close the game.
+    let mut gs = GameState::new(5, [42u8; 32]);
+    let seven = grow_connected(&gs.board, gs.board.index(Coord::new(0, 0, 0)).unwrap(), 7);
+    let last_idx = seven[6];
+    for &idx in &seven[..6] {
+        gs.board.set(idx, CellState::Live(Steward::Sienna));
+    }
+    for idx in 0..gs.board.len() {
+        if gs.board.get(idx) == CellState::Empty && idx != last_idx {
+            gs.board.set(idx, CellState::PermaDead);
+        }
+    }
+    assert_eq!(gs.board.empty_count(), 1);
+    assert!(!gs.is_over());
+
+    // Sienna places the 125th cell → triggers collapse of size 7.
+    let last_coord = gs.board.coord(last_idx);
+    gs.apply_move(Move::place(last_coord)).unwrap();
+    assert_eq!(gs.board.empty_count(), 0);
+    assert!(gs.has_pending_dispersal());
+    assert!(!gs.is_over(), "must not close while crater is pending");
+
+    // Advance through the remaining 3 stewards + Sienna's rebuild turn (4 turns).
+    for _ in 0..4 {
+        assert!(!gs.is_over());
+        gs.apply_move(Move::place(Coord::new(0, 0, 0))).unwrap();
+    }
+    assert!(gs.is_over(), "game must close once final crater resolves");
+    assert_eq!(gs.scores[0], 3);
+    assert!(!gs.outcome().all_survivors);
+}
